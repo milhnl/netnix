@@ -210,9 +210,9 @@ const ProgressBar = styled("input", forwardRef)`
   }
 `;
 
-const HeaderLink = styled("a")`
+const HeaderLink = styled("a")<{ position: "left" | "right" }>`
   position: absolute;
-  left: 0;
+  ${({ position }) => position}: 0;
   display: block;
   flex: 0 var(--header-height);
   line-height: var(--header-height);
@@ -367,29 +367,31 @@ const Controls: FC = () => {
 
 export const Chrome: FC<{
   name: string;
-}> = ({ name, children }) => (
-  <>
-    <Header>
-      {location.hash && (
-        <HeaderLink onClick={() => history.back()}>
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 5 10">
-            <polyline
-              points="4,2 1,5 4,8"
-              stroke="blue"
-              stroke-linecap="round"
-              fill="none"
-            />
-          </svg>
-        </HeaderLink>
-      )}
-      <span>{name}</span>
-    </Header>
-    <div style={{ height: "var(--header-height)" }} />
-    {children}
-    <div style={{ height: "var(--footer-height)" }} />
-    <Footer>
-      <PlayerElement />
-      <Controls />
-    </Footer>
-  </>
-);
+}> = ({ name, children }) => {
+  return (
+    <>
+      <Header>
+        {location.hash && (
+          <HeaderLink position="left" onClick={() => history.back()}>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 5 10">
+              <polyline
+                points="4,2 1,5 4,8"
+                stroke="blue"
+                stroke-linecap="round"
+                fill="none"
+              />
+            </svg>
+          </HeaderLink>
+        )}
+        <span>{name}</span>
+      </Header>
+      <div style={{ height: "var(--header-height)" }} />
+      {children}
+      <div style={{ height: "var(--footer-height)" }} />
+      <Footer>
+        <PlayerElement />
+        <Controls />
+      </Footer>
+    </>
+  );
+};
