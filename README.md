@@ -24,11 +24,11 @@ development, but it is starting to be usable.
     that `/path/to/media`.
 
     ```sh
-    netnix "/path/to/media" >"/path/to/media/.ump-library.json"
+    netnix "/path/to/media"
     ```
 
-    This runs the indexer on `/path/to/media`, and redirects the output to
-    `/path/to/media/.ump-library.json`. Yes, questions:
+    The indexer then writes `.ump-library.json` to that directory. Yes,
+    questions:
     - **Isn't one big JSON file slow?** You'd think that, but not in my
       experience. It should be cached, compresses quite well, and is just _so_
       easy to work with.

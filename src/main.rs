@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::env;
 use std::ffi::OsStr;
-use std::fs::File;
-use std::io::BufReader;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufReader, BufWriter, Write};
 use std::path::{Component, Path, PathBuf};
 use symphonia::core::formats::{probe::Hint, TrackType};
 use symphonia::core::io::MediaSourceStream;
@@ -615,6 +615,22 @@ fn resolve_artwork(
     }
 }
 
+fn atomic_write(path: &Path, content: &impl Serialize) -> io::Result<()> {
+    let tmp = path.with_added_extension(format!("{}.tmp", std::process::id()));
+    let file = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+    let mut writer = BufWriter::new(file);
+    let result = serde_json::to_writer(&mut writer, content)
+        .map_err(io::Error::other)
+        .and_then(|_| writer.write_all(b"\n"))
+        .and_then(|_| writer.flush());
+    drop(writer);
+    result
+        .and_then(|_| fs::rename(&tmp, path))
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&tmp);
+        })
+}
+
 fn main() {
     let root = env::args()
         .nth(1)
@@ -658,5 +674,6 @@ fn main() {
             })
             .collect(),
     };
-    println!("{}", serde_json::to_string(&library).unwrap());
+    atomic_write(&root.join(".ump-library.json"), &library)
+        .expect("Could not write library index");
 }
