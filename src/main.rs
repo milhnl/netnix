@@ -159,10 +159,7 @@ fn get_mime_type(
 }
 
 fn get_file_type_from_path(path: &Path) -> FileType {
-    env::current_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
-        .join(path)
-        .components()
+    path.components()
         .rev()
         .find_map(|x| {
             if let Component::Normal(os_str) = x {
@@ -632,13 +629,13 @@ fn main() {
             )
         })
         .expect("Could not determine default library, provide one manually.");
-    env::set_current_dir(&root).expect("Could not open library folder");
+    let root = std::path::absolute(root).unwrap();
+    assert!(root.is_dir(), "Library is not a folder");
     let (items, path_meta) = WalkDir::new(&root)
+        .min_depth(1)
         .into_iter()
         .filter_map(|v| v.ok())
-        .filter_map(|x| {
-            get_type(x.path().strip_prefix(&root).ok()?.to_path_buf())
-        })
+        .filter_map(|entry| get_type(entry.into_path()))
         .fold(
             (Vec::new(), HashMap::new()),
             |(mut items, mut path_meta), (item, metadata)| {
@@ -654,6 +651,11 @@ fn main() {
         items: items
             .into_iter()
             .filter_map(|item| resolve_artwork(item, &path_meta))
+            .map(|mut item| {
+                item.path =
+                    item.path.strip_prefix(&root).unwrap().to_path_buf();
+                item
+            })
             .collect(),
     };
     println!("{}", serde_json::to_string(&library).unwrap());
