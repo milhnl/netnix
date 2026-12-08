@@ -21,8 +21,8 @@ enum FileType {
     Unknown,
 }
 
-#[derive(Serialize, Clone)]
-#[serde(untagged)]
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(untagged, deny_unknown_fields)]
 enum Metadata {
     Music {
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -60,7 +60,7 @@ enum Metadata {
     Unknown {},
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Item {
     path: PathBuf,
     mime: String,
@@ -108,17 +108,63 @@ struct YoutubeDl {
     acodec: Option<String>,
 }
 
-fn info_json_exists(path: &Path) -> Option<YoutubeDl> {
-    let info = path
-        .parent()?
-        .join(".".to_string() + path.file_stem()?.to_str()? + ".info.json");
-    let file = File::open(info).ok()?;
-    let reader = BufReader::new(file);
-    serde_json::from_reader(reader)
-        .map_err(|x| {
-            eprintln!("Warning: Could not read info for {path:?}: {x:?}")
-        })
+#[derive(Serialize, Deserialize)]
+struct CachedItem {
+    item_id: (u64, std::time::SystemTime),
+    sidecar_id: Option<(u64, std::time::SystemTime)>,
+    indexed: (Item, Vec<(PathBuf, Metadata)>),
+}
+
+type Stamp = (u64, std::time::SystemTime);
+
+fn stamp(path: &Path) -> std::io::Result<Stamp> {
+    let meta = fs::metadata(path)?;
+    Ok((meta.len(), meta.modified()?))
+}
+
+fn find_sidecar(media: &Path) -> std::io::Result<Option<(PathBuf, Stamp)>> {
+    use std::ffi::OsString;
+    use std::io::ErrorKind;
+
+    let Some(stem) = media.file_stem() else {
+        return Ok(None);
+    };
+    for hidden in [".", ""] {
+        let mut name = OsString::from(hidden);
+        name.push(stem);
+        name.push(".info.json");
+        let path = media.with_file_name(name);
+
+        match stamp(&path) {
+            Ok(stamp) => return Ok(Some((path, stamp))),
+            Err(e) if e.kind() == ErrorKind::NotFound => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(None)
+}
+
+fn reuse_or_index_item(
+    path: PathBuf,
+    cached: Option<CachedItem>,
+) -> Option<(PathBuf, CachedItem)> {
+    let item_id = stamp(&path).ok()?;
+    let (sidecar_path, sidecar_id) = find_sidecar(&path)
         .ok()
+        .flatten()
+        .map(|(sidecar_path, sidecar_id)| {
+            (Some(sidecar_path), Some(sidecar_id))
+        })
+        .unwrap_or((None, None));
+    let entry = match cached {
+        Some(x) if x.item_id == item_id && x.sidecar_id == sidecar_id => x,
+        _ => CachedItem {
+            item_id,
+            sidecar_id,
+            indexed: get_type(path.clone(), sidecar_path)?,
+        },
+    };
+    Some((path, entry))
 }
 
 fn get_mime_type_from_path(path: &Path) -> &'static str {
@@ -363,7 +409,22 @@ fn starts_with_case_insensitive(s: &str, prefix: &str) -> bool {
         && s.chars().count() >= prefix.chars().count()
 }
 
-fn get_type(path: PathBuf) -> Option<(Item, Vec<(PathBuf, Metadata)>)> {
+fn get_type(
+    path: PathBuf,
+    sidecar_path: Option<PathBuf>,
+) -> Option<(Item, Vec<(PathBuf, Metadata)>)> {
+    let get_sidecar = move || -> Option<YoutubeDl> {
+        sidecar_path.and_then(|sidecar_path| {
+            let reader = BufReader::new(File::open(&sidecar_path).ok()?);
+            serde_json::from_reader::<_, YoutubeDl>(reader)
+                .map_err(|x| {
+                    eprintln!(
+                        "Warning: Could not read {sidecar_path:?}: {x:?}",
+                    )
+                })
+                .ok()
+        })
+    };
     let mut path_meta = Vec::new();
     let item = match path.extension()?.to_str()? {
         "aac" => {
@@ -435,7 +496,7 @@ fn get_type(path: PathBuf) -> Option<(Item, Vec<(PathBuf, Metadata)>)> {
                 meta,
             })
         }
-        "m4a" | "mkv" | "mp4" | "webm" => match info_json_exists(&path) {
+        "m4a" | "mkv" | "mp4" | "webm" => match get_sidecar() {
             Some(yt_json)
                 if yt_json.categories.iter().any(|x| x == "Music")
                     || get_file_type_from_path(&path) == FileType::Music =>
@@ -647,19 +708,36 @@ fn main() {
         .expect("Could not determine default library, provide one manually.");
     let root = std::path::absolute(root).unwrap();
     assert!(root.is_dir(), "Library is not a folder");
-    let (items, path_meta) = WalkDir::new(&root)
+    let cache_path = root.join(".ump-cache.json");
+    let mut cache = File::open(&cache_path)
+        .ok()
+        .and_then(|file| {
+            serde_json::from_reader::<_, HashMap<PathBuf, CachedItem>>(
+                BufReader::new(file),
+            )
+            .ok()
+        })
+        .unwrap_or_default();
+    let (items, path_meta, new_cache) = WalkDir::new(&root)
         .min_depth(1)
         .into_iter()
         .filter_map(|v| v.ok())
-        .filter_map(|entry| get_type(entry.into_path()))
+        .map(|entry| {
+            let path = entry.into_path();
+            let cached = cache.remove(&path);
+            (path, cached)
+        })
+        .filter_map(|(path, cached)| reuse_or_index_item(path, cached))
         .fold(
-            (Vec::new(), HashMap::new()),
-            |(mut items, mut path_meta), (item, metadata)| {
+            (Vec::new(), HashMap::new(), HashMap::new()),
+            |(mut items, mut path_meta, mut new_cache), (path, entry)| {
+                let (item, metadata) = entry.indexed.clone();
+                new_cache.insert(path, entry);
                 items.push(item);
                 for (path, meta) in metadata {
                     path_meta.entry(path).or_insert(meta);
                 }
-                (items, path_meta)
+                (items, path_meta, new_cache)
             },
         );
     let library = Library {
@@ -676,4 +754,5 @@ fn main() {
     };
     atomic_write(&root.join(".ump-library.json"), &library)
         .expect("Could not write library index");
+    let _ = atomic_write(&cache_path, &new_cache);
 }

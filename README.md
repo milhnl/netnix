@@ -32,8 +32,9 @@ development, but it is starting to be usable.
     - **Isn't one big JSON file slow?** You'd think that, but not in my
       experience. It should be cached, compresses quite well, and is just _so_
       easy to work with.
-    - **Isn't reindexing everything slow?** Took 5 minutes on my Raspberry Pi
-      with a filled 4 TB USB disk. It's also very reliable.
+    - **Isn't reindexing everything slow?** It writes a cache (by filename,
+      mtime and size) next to it, but even without, a full index only takes 5
+      minutes on my Raspberry Pi with a filled 4 TB USB disk.
     - **Will I need to rerun this every time I add or change media?** Yes.
     - **That's a backend.** True, but it is not exposed to the network and also
       only runs when you need it.
