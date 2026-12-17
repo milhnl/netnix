@@ -64,8 +64,8 @@ export const SeriesEpisodeList = ({
         .filter((x) => x.mime.startsWith("video") && x.meta.show == name)
         .sort(
           (a, b) =>
-            a.meta.season.localeCompare(b.meta.season) ||
-            a.meta.episode.localeCompare(b.meta.episode),
+            (a.meta.season ?? "").localeCompare(b.meta.season ?? "") ||
+            (a.meta.episode ?? "").localeCompare(b.meta.episode ?? ""),
         )
         .map((x) => (
           <EpisodeItem item={x} history={history} />
