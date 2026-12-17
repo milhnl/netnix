@@ -109,6 +109,7 @@ export const FilmsOverview = ({
   setUiName: Dispatch<StateUpdater<string>>;
 }) => {
   useEffect(() => setUiName("Films"), []);
+  const auth = useContext(AuthContext);
   const library = useContext(LibraryContext);
   const [, setState] = useContext(StateContext);
   return (
@@ -117,13 +118,17 @@ export const FilmsOverview = ({
         .filter(isFilm)
         .filter((x) => x.mime.startsWith("video"))
         .sort((a, b) => a.meta.title.localeCompare(b.meta.title))
-        .map((x) => (
-          <ItemContainer>
-            <a class="grow" onClick={() => setState(playNow(library, x))}>
-              {"title" in x.meta ? x.meta.title : "No title"}
-            </a>
-          </ItemContainer>
-        ))}
+        .map((x) => {
+          const poster = asURL(getCoverArt(library, x)?.path, auth);
+          return (
+            <ItemContainer key={x.path}>
+              {poster && <img loading="lazy" alt="" src={poster} />}
+              <a class="grow" onClick={() => setState(playNow(library, x))}>
+                {x.meta.title}
+              </a>
+            </ItemContainer>
+          );
+        })}
     </main>
   );
 };

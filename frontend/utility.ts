@@ -1,5 +1,5 @@
 import { Auth } from "./auth.tsx";
-import { isEpisode, isMusic, Item } from "./types.ts";
+import { isEpisode, isFilm, isMusic, Item } from "./types.ts";
 
 export const encodeURIAll = <T extends string | undefined>(x: T) =>
   x
@@ -38,6 +38,13 @@ export const getCoverArt = (library: Item[], item: Pick<Item, "meta">) => {
         x.mime.startsWith("image") &&
         isEpisode(x) &&
         x.meta.show === item.meta.show,
+    );
+  } else if (isFilm(item)) {
+    return library.find(
+      (x) =>
+        x.mime.startsWith("image") &&
+        isFilm(x) &&
+        x.meta.title === item.meta.title,
     );
   } else if (isMusic(item)) {
     return library.find(
