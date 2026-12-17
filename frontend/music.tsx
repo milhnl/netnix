@@ -53,7 +53,7 @@ export const AlbumsOverview = ({
   setUiName: Dispatch<StateUpdater<string>>;
   artist: string;
 }) => {
-  useEffect(() => setUiName(artist), []);
+  useEffect(() => setUiName(artist), [artist]);
   const library = useContext(LibraryContext);
   const [, setState] = useContext(StateContext);
   const auth = useContext(AuthContext);
@@ -126,7 +126,7 @@ export const AlbumOverview = ({
   artist: string;
   album: string | undefined;
 }) => {
-  useEffect(() => setUiName(`${artist} – ${album}`), []);
+  useEffect(() => setUiName(`${artist} – ${album}`), [artist, album]);
   const library = useContext(LibraryContext);
   const [, setState] = useContext(StateContext);
 

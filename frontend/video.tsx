@@ -54,7 +54,7 @@ export const SeriesEpisodeList = ({
   name: string;
   setUiName: Dispatch<StateUpdater<string>>;
 }) => {
-  useEffect(() => setUiName(name), []);
+  useEffect(() => setUiName(name), [name]);
   const library = useContext(LibraryContext);
   const [{ history }] = useContext(StateContext);
   return (
