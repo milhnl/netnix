@@ -64,6 +64,8 @@ enum Metadata {
 struct Item {
     path: PathBuf,
     mime: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
     meta: Metadata,
     #[serde(skip_serializing_if = "Option::is_none")]
     duration: Option<f64>,
@@ -94,6 +96,8 @@ struct YoutubeDl {
     #[serde(default)]
     categories: Vec<String>,
     title: String,
+    id: Option<String>,
+    extractor: Option<String>,
     channel: Option<String>,
     artist: Option<String>,
     album: Option<String>,
@@ -106,6 +110,16 @@ struct YoutubeDl {
     vcodec: Option<String>,
     #[serde(default, with = "none_string")]
     acodec: Option<String>,
+}
+
+impl YoutubeDl {
+    fn archive_id(&self) -> Option<String> {
+        let id = self.id.as_deref()?;
+        Some(match self.extractor.as_deref() {
+            Some(extractor) => format!("{extractor} {id}"),
+            None => id.to_string(),
+        })
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -432,6 +446,7 @@ fn get_type(
             Some(Item {
                 path,
                 mime,
+                id: None,
                 meta: Metadata::Unknown {},
                 duration: None,
             })
@@ -481,6 +496,7 @@ fn get_type(
             Some(Item {
                 path,
                 mime,
+                id: None,
                 duration,
                 meta,
             })
@@ -492,6 +508,7 @@ fn get_type(
             Some(Item {
                 path,
                 mime,
+                id: None,
                 duration,
                 meta,
             })
@@ -501,6 +518,7 @@ fn get_type(
                 if yt_json.categories.iter().any(|x| x == "Music")
                     || get_file_type_from_path(&path) == FileType::Music =>
             {
+                let id = yt_json.archive_id();
                 let YoutubeDl {
                     artist,
                     title,
@@ -545,6 +563,7 @@ fn get_type(
                 Some(Item {
                     path,
                     mime,
+                    id,
                     duration: yt_json.duration,
                     meta,
                 })
@@ -561,6 +580,7 @@ fn get_type(
                         Some(Item {
                             path,
                             mime,
+                            id: None,
                             duration: None,
                             meta: {
                                 Metadata::Music {
@@ -581,6 +601,7 @@ fn get_type(
                         Some(Item {
                             path,
                             mime,
+                            id: None,
                             duration: None,
                             meta: Metadata::Film { title },
                         })
@@ -604,6 +625,7 @@ fn get_type(
                         Some(Item {
                             path,
                             mime,
+                            id: None,
                             duration: None,
                             meta,
                         })
@@ -627,6 +649,7 @@ fn get_type(
             Some(Item {
                 path,
                 mime,
+                id: None,
                 duration: None,
                 meta,
             })
@@ -634,6 +657,7 @@ fn get_type(
         "jpg" | "webp" | "png" => Some(Item {
             mime: get_mime_type_from_path(&path).to_string(),
             path,
+            id: None,
             duration: None,
             meta: Metadata::Unknown {},
         }),

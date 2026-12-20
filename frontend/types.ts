@@ -40,6 +40,7 @@ export interface Item<
   meta: Meta;
   path: string;
   mime: string;
+  id?: string;
   duration?: number;
 }
 
