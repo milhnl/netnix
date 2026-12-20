@@ -447,7 +447,8 @@ ump_youtube() {
         NETNIX_LOCAL_ROOT_MUSIC="$NETNIX_LOCAL_ROOT/$(
         )${NETNIX_LOCAL_ROOT_MUSIC-Music}"
     fi
-    NETNIX_LIBRARIES="file://$NETNIX_LOCAL_ROOT_MUSIC$(
+    NETNIX_LIBRARIES="file://$NETNIX_LOCAL_ROOT $(
+    )file://$NETNIX_LOCAL_ROOT_MUSIC$(
     )${NETNIX_LIBRARIES+ $NETNIX_LIBRARIES}"
     [ "$1" = exec ] && [ "$2" = ump_get_json_for ] || mpv_ensure_running
     case "$1" in

@@ -14,7 +14,8 @@ tv() {
         NETNIX_LOCAL_ROOT_SERIES="$NETNIX_LOCAL_ROOT/$(
         )${NETNIX_LOCAL_ROOT_SERIES-Series}"
     fi
-    NETNIX_LIBRARIES="file://$NETNIX_LOCAL_ROOT_SERIES$(
+    NETNIX_LIBRARIES="file://$NETNIX_LOCAL_ROOT $(
+    )file://$NETNIX_LOCAL_ROOT_SERIES$(
     )${NETNIX_LIBRARIES+ $NETNIX_LIBRARIES}"
 
     mkdir -p "$XDG_DATA_HOME/netnix/watched-series"
