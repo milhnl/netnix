@@ -193,19 +193,13 @@ export const PlayerElement: FC = () => {
             ).webkitEnterFullscreen();
           else (target as HTMLVideoElement).requestFullscreen();
         }}
-        onError={(ev) => {
-          console.error(ev);
-          const subtitle = encodeURIAll(
-            asURL(getSubtitle(library, current!)?.path, auth),
-          );
-          globalThis.location.href = isAndroid
-            ? "vlc://" + asURL(current!.path, auth)
-            : isIOS
-              ? `vlc-x-callback://x-callback-url/stream?url=${encodeURIAll(
-                  asURL(current!.path, auth),
-                )}${subtitle ? `&sub=${subtitle}` : ""}`
-              : asURL(current!.path, auth);
-        }}
+        onError={(ev) =>
+          console.error(
+            (ev.target as HTMLMediaElement | null)?.error?.message ??
+              "unknown media error",
+            (ev.target as HTMLMediaElement | null)?.error,
+          )
+        }
       />
     );
   else if (current?.mime.startsWith("audio"))
