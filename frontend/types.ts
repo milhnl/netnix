@@ -17,7 +17,19 @@ export interface FilmMeta {
 }
 
 export const isFilm = (x: Pick<Item, "meta">): x is Item<FilmMeta> =>
-  "title" in x.meta && !("show" in x.meta) && !("artist" in x.meta);
+  "title" in x.meta &&
+  !("show" in x.meta) &&
+  !("artist" in x.meta) &&
+  !("creator" in x.meta);
+
+export interface ContentMeta {
+  creator: string;
+  title: string;
+  date: string;
+}
+
+export const isContent = (x: Pick<Item, "meta">): x is Item<ContentMeta> =>
+  "creator" in x.meta;
 
 export interface MusicMeta {
   artist: string;

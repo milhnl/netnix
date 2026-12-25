@@ -1,10 +1,10 @@
-import { Item, HistoryItem, isMusic } from "./types.ts";
+import { Item, HistoryItem, isMusic, isContent } from "./types.ts";
 import { shuffleArray } from "./utility.ts";
 
 export const readProgress = (p: number | { override: number }) =>
   p instanceof Object ? p.override : p;
 
-const endOrSkip = (library: Item[], log: HistoryItem) =>
+export const endOrSkip = (library: Item[], log: HistoryItem) =>
   readProgress(log.progress) + 10 >
   (library.find((y) => y.path === log.path)?.duration ?? 0) * 0.99
     ? ("end" as const)
@@ -57,6 +57,15 @@ export const playNow =
                 if (lastPlay?.action === "skip") return lastPlay.progress;
               })() ?? 0)
             : 0,
+        rate: isContent(item)
+          ? ((() => {
+              const lastLog = history.slice(-1)[0];
+              if (!lastLog) return;
+              const lastItem = library.find((x) => x.path === lastLog.path);
+              if (!lastItem || !isContent(lastItem)) return;
+              return lastLog.rate;
+            })() ?? undefined)
+          : undefined,
         action: "play" as const,
       },
     ]);
