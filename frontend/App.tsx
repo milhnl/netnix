@@ -14,7 +14,12 @@ import { useStorage } from "./state.ts";
 import { serializeState, deserializeState } from "./playStateSync.ts";
 import { asURL, isIOS, isAndroid, isMobile } from "./utility.ts";
 import { Auth, getAuthHeader, Login, AuthContext } from "./auth.tsx";
-import { Chrome } from "./ui.tsx";
+import {
+  MainMenu,
+  Chrome,
+  DesktopMainContainer,
+  DesktopRoute,
+} from "./ui.tsx";
 import { VideoRoutes } from "./video.tsx";
 import { FileViewRoutes } from "./fileView.tsx";
 import { LibraryContext, StateContext } from "./context.ts";
@@ -31,7 +36,7 @@ const Message = styled("p")`
   padding: 4vmin;
   border-radius: 3vmin;
   background-color: rgba(128, 128, 128, 0.1);
-  font-size: 1.6rem;
+  font-size: var(--label-size);
 `;
 
 const mainContainerClass = css`
@@ -186,20 +191,22 @@ export const App = () => {
       <LibraryContext.Provider value={library}>
         <StateContext.Provider value={stateWithSetter}>
           <Chrome name={uiName}>
-            <Switch>
-              <Route path="/TV" nest>
-                <VideoRoutes setUiName={setUiName} />
-              </Route>
-              <Route path="/Music" nest>
-                <MusicRoutes setUiName={setUiName} />
-              </Route>
-              <Route path="/Files" nest>
-                <FileViewRoutes setUiName={setUiName} />
-              </Route>
-              <Route>
-                <MainScreen setUiName={setUiName} />
-              </Route>
-            </Switch>
+            <DesktopMainContainer>
+              <DesktopRoute path="/">
+                <MainMenu />
+              </DesktopRoute>
+              <Switch>
+                <Route path="/TV" nest>
+                  <VideoRoutes setUiName={setUiName} />
+                </Route>
+                <Route path="/Music" nest>
+                  <MusicRoutes setUiName={setUiName} />
+                </Route>
+                <Route path="/Files" nest>
+                  <FileViewRoutes setUiName={setUiName} />
+                </Route>
+              </Switch>
+            </DesktopMainContainer>
           </Chrome>
         </StateContext.Provider>
       </LibraryContext.Provider>

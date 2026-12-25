@@ -81,7 +81,7 @@ const inputClassname = css`
   height: 44px;
   padding: 0 1em;
   width: 100%;
-  font-size: 1.6rem;
+  font-size: var(--label-size);
   @keyframes onAutoFillStart {
     from {
     }

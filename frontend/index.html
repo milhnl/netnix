@@ -25,6 +25,11 @@
         font-size: 10px;
         --header-height: 40px;
         --footer-height: 80px;
+
+        --album-size: clamp(150px, 45vw, 260px);
+        --border-radius: calc(var(--album-size) / 30);
+        --gap: calc(var(--album-size) / 15);
+        --label-size: 1.6rem;
       }
       @media (prefers-color-scheme: dark) {
         :root {

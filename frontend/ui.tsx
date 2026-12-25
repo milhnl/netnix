@@ -1,19 +1,23 @@
-import { TargetedEvent, FunctionComponent as FC } from "preact";
+import { TargetedEvent, FunctionComponent as FC, RefObject } from "preact";
 import {
   useContext,
   useState,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   Dispatch,
 } from "preact/hooks";
-import { forwardRef } from "preact/compat";
+import { forwardRef, useSyncExternalStore } from "preact/compat";
 import { css, styled } from "goober";
-import { Link } from "wouter-preact";
+import { Link, Route, useRoute } from "wouter-preact";
 import {
   MusicMeta,
   EpisodeMeta,
   FilmMeta,
+  isMusic,
+  isEpisode,
+  isFilm,
   Item,
   HistoryItem,
   StateUpdate,
@@ -25,28 +29,28 @@ import { LibraryContext, StateContext } from "./context.ts";
 import { AuthContext } from "./auth.tsx";
 import { asURL, getCoverArt } from "./utility.ts";
 
+export const useMediaQuery = (query: string) =>
+  useSyncExternalStore(
+    useCallback(
+      (callback: () => void) => {
+        const matchMedia = globalThis.matchMedia(query);
+        matchMedia.addEventListener("change", callback);
+        return () => matchMedia.removeEventListener("change", callback);
+      },
+      [query],
+    ),
+    () => globalThis.matchMedia(query).matches,
+  );
+
+export const mobileMediaQuery = "(width <= 600px)";
+
 export const directoryContainerClass = css`
-  @media (min-width: 1000px) {
-    --item-size: 20vw;
-  }
-  @media (max-width: 1000px) {
-    --item-size: 25vw;
-  }
-  @media (max-width: 800px) {
-    --item-size: 33.33vw;
-  }
-  @media (max-width: 600px) {
-    --item-size: 50vw;
-  }
-  @media (max-width: 200px) {
-    --item-size: 100vw;
-  }
   display: flex;
   flex-wrap: wrap;
   & > * {
     cursor: pointer;
-    width: var(--item-size);
-    height: var(--item-size);
+    width: var(--album-size);
+    height: var(--album-size);
     background-color: rgba(128, 128, 128, 0.1);
     background-size: cover;
     background-position: center;
@@ -65,7 +69,7 @@ export const directoryContainerClass = css`
     }
   }
   a.nodefault {
-    font-size: 1.8rem;
+    font-size: var(--label-size);
     line-height: 1.3;
     color: inherit;
     text-decoration: none;
@@ -103,7 +107,7 @@ export const ItemContainer = styled("div")`
   height: 4.2rem;
   & > * {
     padding: 0.5rem 1rem;
-    font-size: 1.8rem;
+    font-size: var(--label-size);
     line-height: 3.2rem;
     color: inherit;
     text-decoration: none;
@@ -122,6 +126,9 @@ export const ItemContainer = styled("div")`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  & > .active {
+    background-color: rgba(128, 128, 128, 0.1);
   }
 `;
 
@@ -226,6 +233,166 @@ const HeaderLink = styled("a")<{ position: "left" | "right" }>`
     height: 75%;
   }
 `;
+
+export const Menu = styled("nav")`
+  display: flex;
+  flex-direction: column;
+`;
+
+export const MainMenuContainer = styled("nav")`
+  display: flex;
+  flex-direction: column;
+  padding: 0 1rem;
+  @media not all and ${mobileMediaQuery} {
+    min-width: 15rem;
+  }
+  & > a {
+    font-size: 3rem;
+    text-decoration: none;
+    color: inherit;
+  }
+  & > h3 {
+    color: color-mix(
+      in oklab,
+      contrast-color(var(--header-color)) 50%,
+      var(--header-color)
+    );
+  }
+`;
+
+const InnerDesktopMainContainer = styled("div")`
+  display: flex;
+  width: 100vw;
+  & > * {
+    height: calc(100dvh - var(--header-height) - var(--footer-height));
+    overflow: scroll;
+  }
+  & > :last-child:not(nav) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+`;
+
+export const DesktopMainContainer: FC = ({ children }) => {
+  const isMobile = useMediaQuery(mobileMediaQuery);
+  return isMobile ? (
+    children
+  ) : (
+    <InnerDesktopMainContainer>{children}</InnerDesktopMainContainer>
+  );
+};
+
+export const DesktopRoute: FC<{ path?: string }> = ({ path, children }) => {
+  const isMobile = useMediaQuery(mobileMediaQuery);
+  const [match] = useRoute(isMobile ? (path ?? "") : `${path ?? ""}*`);
+  return match && (path ?? !isMobile) ? (
+    <Route nest path={path}>
+      {children}
+    </Route>
+  ) : null;
+};
+
+export const MainMenu = () => {
+  const library = useContext(LibraryContext);
+  const { music, films, series } = useMemo(
+    () =>
+      library.reduce(
+        (a, n) => ({
+          music: a.music || isMusic(n),
+          films: a.films || isFilm(n),
+          series: a.series || isEpisode(n),
+        }),
+        {
+          music: false,
+          films: false,
+          series: false,
+        },
+      ),
+    [library],
+  );
+  return (
+    <MainMenuContainer>
+      {music && (
+        <>
+          <h3>Music</h3>
+          <Link to="~/Music/home">Home</Link>
+          <Link to="~/Music/artists">Artists</Link>
+        </>
+      )}
+      {(films || series) && <h3>TV</h3>}
+      {films && <Link to="~/TV/Films">Films</Link>}
+      {series && <Link to="~/TV/Series">Series</Link>}
+      {(music || films || series) && <h3>Other</h3>}
+      <Link to="~/Files">Files</Link>
+    </MainMenuContainer>
+  );
+};
+
+const menuLink = css`
+  height: 4em;
+  line-height: 4em;
+  display: flex;
+  gap: var(--gap);
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+  &.active {
+    background-color: rgba(128, 128, 128, 0.1);
+  }
+  & > img,
+  & > div.img {
+    height: 100%;
+    border-radius: 50%;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  & > span {
+    font-size: var(--label-size);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`;
+
+export const LeftMenuContainer = styled("nav", forwardRef)`
+  display: flex;
+  flex-direction: column;
+  margin-left: var(--gap);
+  gap: 0.5rem;
+  flex-basis: 30rem;
+  @media not all and ${mobileMediaQuery} {
+    min-width: var(--album-size);
+  }
+`;
+
+export const LeftMenuItem: FC<{
+  to: string;
+  bg?: string;
+  text: string;
+  active: boolean;
+}> = ({ to, bg, text, active }) => (
+  <Link className={() => `${active ? "active " : ""}${menuLink}`} to={to}>
+    {bg ? <img loading="lazy" src={bg} /> : <div className="img" />}
+    <span>{text}</span>
+  </Link>
+);
+
+export const useScrolledActive = <T extends HTMLElement>(
+  { block }: { block?: ScrollLogicalPosition },
+  deps: unknown[],
+): RefObject<T> => {
+  const container = useRef<T>(null);
+  useEffect(() => {
+    const link = container.current?.querySelector(".active");
+    if (!link) return;
+    const elRect = link.getBoundingClientRect();
+    const cRect = container.current!.getBoundingClientRect();
+
+    if (!(elRect.top >= cRect.top && elRect.bottom <= cRect.bottom))
+      link.scrollIntoView({ block: block ?? "center" });
+  }, deps);
+  return container;
+};
 
 const Progress: FC<{
   current: Item | null;

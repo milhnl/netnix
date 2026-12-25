@@ -1,16 +1,28 @@
-import { useEffect, useContext, Dispatch, StateUpdater } from "preact/hooks";
-import { Switch, Route } from "wouter-preact";
-import { isEpisode, EpisodeMeta, isFilm, Item, HistoryItem } from "./types.ts";
+import {
+  Dispatch,
+  StateUpdater,
+  useContext,
+  useEffect,
+} from "preact/hooks";
+import { Route, Switch, useLocation } from "wouter-preact";
+import {
+  EpisodeMeta,
+  HistoryItem,
+  isEpisode,
+  isFilm,
+  Item,
+} from "./types.ts";
 import { playNow } from "./playState.ts";
 import { asURL, encodeURIAll, getCoverArt } from "./utility.ts";
 import { AuthContext } from "./auth.tsx";
 import { LibraryContext, StateContext } from "./context.ts";
-
 import {
-  directoryContainerClass,
-  Directory,
+  DesktopRoute,
   fileContainerClass,
   ItemContainer,
+  LeftMenuContainer,
+  LeftMenuItem,
+  useScrolledActive,
 } from "./ui.tsx";
 
 export const EpisodeItem = ({
@@ -79,11 +91,16 @@ export const SeriesOverview = ({
 }: {
   setUiName: Dispatch<StateUpdater<string>>;
 }) => {
-  useEffect(() => setUiName("Series"), []);
+  const [path] = useLocation();
+  const selected = decodeURIComponent(path.slice(1));
+  useEffect(() => {
+    if (!selected) setUiName("Series");
+  }, [selected]);
   const auth = useContext(AuthContext);
   const library = useContext(LibraryContext);
+  const menuRef = useScrolledActive({}, [selected, library]);
   return (
-    <main className={directoryContainerClass}>
+    <LeftMenuContainer ref={menuRef}>
       {library
         .filter(isEpisode)
         .filter((x) => x.mime.startsWith("video"))
@@ -93,13 +110,15 @@ export const SeriesOverview = ({
         )
         .sort((a, b) => a.localeCompare(b))
         .map((show) => (
-          <Directory
-            name={show}
-            path={"/Series/" + encodeURIAll(show)}
+          <LeftMenuItem
+            key={show}
+            text={show}
+            active={show === selected}
+            to={"~/TV/Series/" + encodeURIAll(show)}
             bg={asURL(getCoverArt(library, { meta: { show } })?.path, auth)}
           />
         ))}
-    </main>
+    </LeftMenuContainer>
   );
 };
 
@@ -139,16 +158,22 @@ export const VideoRoutes = ({
   setUiName: Dispatch<StateUpdater<string>>;
 }) => (
   <Switch>
-    <Route path="/Series">
-      {() => <SeriesOverview setUiName={setUiName} />}
-    </Route>
-    <Route path="/Series/:name">
-      {({ name }: { name: string }) => (
-        <SeriesEpisodeList
-          setUiName={setUiName}
-          name={decodeURIComponent(name)}
-        />
-      )}
+    <Route path="/Series" nest>
+      <DesktopRoute path="/">
+        {() => <SeriesOverview setUiName={setUiName} />}
+      </DesktopRoute>
+      <Route path="/:name" nest>
+        {({ name }: { name: string }) => (
+          <>
+            <DesktopRoute path="/">
+              <SeriesEpisodeList
+                setUiName={setUiName}
+                name={decodeURIComponent(name)}
+              />
+            </DesktopRoute>
+          </>
+        )}
+      </Route>
     </Route>
     <Route path="/Films">
       {() => <FilmsOverview setUiName={setUiName} />}
