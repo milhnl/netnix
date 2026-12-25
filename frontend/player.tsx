@@ -44,6 +44,20 @@ const getSubtitle = (library: Item[], item: Item): Item | undefined =>
         1 || 2) - 2,
   )[0];
 
+const timeRanges = (x: TimeRanges | undefined, duration?: number) =>
+  (x
+    ? (() => {
+        for (
+          // deno-lint-ignore no-var
+          var a = [];
+          a.length < x.length;
+          a.push([x.start(a.length), x.end(a.length)])
+        );
+        return a;
+      })()
+    : []
+  ).map((x) => x);
+
 export const PlayerElement: FC = () => {
   const [state, setState] = useContext(StateContext);
   const [, navigate] = useLocation();
@@ -112,6 +126,8 @@ export const PlayerElement: FC = () => {
       resumeTimer.current !== undefined ||
       setState(playState(library, "pause")),
     onEnded: () => setState(playContinue(library, "end")),
+    onProgress: () =>
+      console.log("loading data", timeRanges(mediaRef.current?.buffered)),
     onLoadedMetadata: ({ target }) =>
       target && (target as HTMLMediaElement).played?.length === 0 && currentLog
         ? ((target as HTMLMediaElement).currentTime = readProgress(
@@ -125,6 +141,10 @@ export const PlayerElement: FC = () => {
         playing
       ) {
         playingSync.current = true;
+        console.log(
+          "oncanplay starting playback, buffered:",
+          timeRanges(mediaRef.current?.buffered),
+        );
         (target as HTMLMediaElement).play().finally(() => {
           playingSync.current = false;
         });

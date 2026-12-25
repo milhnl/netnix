@@ -29,7 +29,7 @@ frontend/dist/index.html: Makefile frontend/index.html frontend/index.tsx \
 		frontend/state.ts frontend/types.ts frontend/video.tsx \
 		frontend/ui.tsx frontend/utility.ts
 	mkdir -p frontend/dist
-	cd frontend; deno bundle --minify --platform browser \
+	cd frontend; deno bundle --platform browser \
 		--output dist/index.js index.tsx
 	<frontend/index.html awk '\
 		/<!-- MODULE -->/ { \

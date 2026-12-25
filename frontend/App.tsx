@@ -1,3 +1,4 @@
+import "preact/debug";
 import { FunctionComponent as FC } from "preact";
 import {
   useEffect,
