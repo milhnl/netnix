@@ -24,7 +24,9 @@ export const ArtistsOverview = ({
     <main className={directoryContainerClass}>
       {library
         .filter(isMusic)
-        .filter((x) => x.mime.startsWith("audio"))
+        .filter(
+          ({ mime }) => mime.startsWith("audio") || mime.startsWith("video"),
+        )
         .reduce((a, n) => {
           const artist = n.meta.albumartist ?? n.meta.artist;
           return a.includes(artist) ? a : [...a, artist];
