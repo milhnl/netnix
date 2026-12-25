@@ -18,6 +18,7 @@ enum FileType {
     Music,
     Episode,
     Film,
+    Content,
     Unknown,
 }
 
@@ -56,6 +57,14 @@ enum Metadata {
         episode: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         language: Option<String>,
+    },
+    Content {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        creator: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        date: Option<String>,
     },
     Unknown {},
 }
@@ -103,6 +112,7 @@ struct YoutubeDl {
     album: Option<String>,
     album_artist: Option<String>,
     track: Option<String>,
+    upload_date: Option<String>,
     release_date: Option<String>,
     timestamp: Option<i64>,
     duration: Option<f64>,
@@ -232,6 +242,9 @@ fn get_file_type_from_path(path: &Path) -> FileType {
                     "tv" | "series" | "tv series" => Some(FileType::Episode),
                     "music" => Some(FileType::Music),
                     "films" | "movies" => Some(FileType::Film),
+                    "channels" | "creators" | "podcasts" => {
+                        Some(FileType::Content)
+                    }
                     _ => None,
                 }
             } else {
@@ -335,6 +348,10 @@ fn parse_ytdlp_timestamp(timestamp: Option<i64>) -> Option<String> {
     jiff::Timestamp::from_second(timestamp?)
         .map(|ts| ts.to_string())
         .ok()
+}
+
+fn parse_content_title(_path: &Path) -> Metadata {
+    Metadata::Unknown {}
 }
 
 fn read_media_metadata(path: &Path) -> Option<(Metadata, Option<f64>)> {
@@ -568,6 +585,45 @@ fn get_type(
                     meta,
                 })
             }
+            Some(yt_json)
+                if get_file_type_from_path(&path) == FileType::Content =>
+            {
+                if let Some(parent) = path.parent() {
+                    path_meta.push((
+                        parent.to_owned(),
+                        Metadata::Content {
+                            creator: yt_json.channel.clone(),
+                            title: None,
+                            date: None,
+                        },
+                    ));
+                }
+                let date = yt_json
+                    .timestamp
+                    .and_then(|ts| parse_ytdlp_timestamp(Some(ts)))
+                    .or_else(|| {
+                        parse_ytdlp_date(yt_json.upload_date.as_deref())
+                    });
+                let id = yt_json.archive_id();
+                let meta = Metadata::Content {
+                    creator: yt_json.channel,
+                    title: Some(yt_json.title),
+                    date: date,
+                };
+                path_meta.push((path.with_extension(""), meta.clone()));
+                let mime = get_mime_type(
+                    &path,
+                    yt_json.vcodec.as_deref(),
+                    yt_json.acodec.as_deref(),
+                );
+                Some(Item {
+                    path,
+                    mime,
+                    id,
+                    duration: yt_json.duration,
+                    meta,
+                })
+            }
             _ => {
                 let mime = get_mime_type_from_path(&path).to_string();
                 match get_file_type_from_path(&path) {
@@ -621,6 +677,19 @@ fn get_type(
                                     language: None,
                                 },
                             ));
+                        }
+                        Some(Item {
+                            path,
+                            mime,
+                            id: None,
+                            duration: None,
+                            meta,
+                        })
+                    }
+                    FileType::Content => {
+                        let meta = parse_content_title(&path);
+                        if let Some(parent) = path.parent() {
+                            path_meta.push((parent.to_owned(), meta.clone()));
                         }
                         Some(Item {
                             path,

@@ -107,6 +107,7 @@ export const MainScreen = ({
         { to: "/TV/Films", bgText: "FILMS", label: "Films" },
         { to: "/TV/Series", bgText: "TV", label: "Series" },
         { to: "/Music", bgText: "MUSIC", label: "Music" },
+        { to: "/TV/Creators", bgText: "CREATORS", label: "Creators" },
         { to: "/Files", bgText: "FILES", label: "Files" },
       ].map(({ label, ...link }, i) => (
         <MainLink i={i} {...link}>

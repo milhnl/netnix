@@ -20,13 +20,20 @@ import {
   isMusic,
   isEpisode,
   isFilm,
+  isContent,
   isHistoryItem,
   Item,
   HistoryItem,
 } from "./types.ts";
 import { PlayerElement } from "./player.tsx";
 import { useActionHandlers } from "./mediasessionHook.ts";
-import { playState, playProgress, playContinue } from "./playState.ts";
+import {
+  endOrSkip,
+  playState,
+  playProgress,
+  playContinue,
+  playRate,
+} from "./playState.ts";
 import {
   mergeState,
   serializeState,
@@ -241,6 +248,57 @@ const HeaderLink = styled("a")<{ position: "left" | "right" }>`
   }
 `;
 
+export const BodyHeading = styled("h3")`
+  font-size: 2.4rem;
+  text-decoration: none;
+  font-weight: inherit;
+  margin: 0 0;
+  height: 3rem;
+  margin-left: var(--gap);
+  width: calc(100% - var(--gap));
+  align-items: center;
+
+  color: color-mix(
+    in oklab,
+    contrast-color(var(--header-color)) 50%,
+    var(--header-color)
+  );
+`;
+
+export const BodyNavigationLink = styled(Link)<Parameters<typeof Link>[0]>`
+  font-size: 2.4rem;
+  display: inline-flex;
+  text-decoration: none;
+  margin-left: var(--gap);
+  width: calc(100% - var(--gap));
+  align-items: center;
+
+  color: color-mix(
+    in oklab,
+    contrast-color(var(--header-color)) 50%,
+    var(--header-color)
+  );
+  &::after {
+    content: "";
+    display: inline-block;
+    margin-left: auto;
+    margin-right: calc(var(--gap) * 2);
+
+    width: 0.4em;
+    height: 0.4em;
+
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+
+    transform: rotate(45deg) translateX(0);
+    transition: transform 0.2s ease;
+  }
+
+  &:hover::after {
+    transform: rotate(45deg) translateX(3px) translateY(-3px);
+  }
+`;
+
 export const Menu = styled("nav")`
   display: flex;
   flex-direction: column;
@@ -300,19 +358,22 @@ export const DesktopRoute: FC<{ path?: string }> = ({ path, children }) => {
 };
 
 export const MainMenu = () => {
+  const isMobileWidth = useMediaQuery(mobileMediaQuery);
   const library = useContext(LibraryContext);
-  const { music, films, series } = useMemo(
+  const { music, films, series, content } = useMemo(
     () =>
       library.reduce(
         (a, n) => ({
           music: a.music || isMusic(n),
           films: a.films || isFilm(n),
           series: a.series || isEpisode(n),
+          content: a.content || isContent(n),
         }),
         {
           music: false,
           films: false,
           series: false,
+          content: false,
         },
       ),
     [library],
@@ -326,10 +387,19 @@ export const MainMenu = () => {
           <Link to="~/Music/artists">Artists</Link>
         </>
       )}
-      {(films || series) && <h3>TV</h3>}
+      {(films || series || content) && <h3>TV</h3>}
       {films && <Link to="~/TV/Films">Films</Link>}
       {series && <Link to="~/TV/Series">Series</Link>}
-      {(music || films || series) && <h3>Other</h3>}
+      {content && (
+        <Link
+          to={
+            isMobileWidth ? "~/TV/Creators/home" : "~/TV/Creators/creator/All"
+          }
+        >
+          Creators
+        </Link>
+      )}
+      {(music || films || series || content) && <h3>Other</h3>}
       <Link to="~/Files">Files</Link>
     </MainMenuContainer>
   );
@@ -529,6 +599,27 @@ const Controls: FC = () => {
             ▶︎
           </span>
         )}
+        {current && isContent(current) ? (
+          <select
+            style={{
+              border: "none",
+              background: "none",
+              width: "3em",
+            }}
+            value={currentLog!.rate ?? 1}
+            onChange={(ev) =>
+              setState(
+                playRate(
+                  Number((ev.target as unknown as { value: string }).value),
+                ),
+              )
+            }
+          >
+            {[0.5, 1, 1.25, 1.5, 2, 3, 4].map((x) => (
+              <option value={x}>{`${x}×`}</option>
+            ))}
+          </select>
+        ) : undefined}
         <span>
           {"title" in (current?.meta ?? {})
             ? (current?.meta as { title: string }).title

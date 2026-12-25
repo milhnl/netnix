@@ -1,5 +1,5 @@
 import { Auth } from "./auth.tsx";
-import { isEpisode, isFilm, isMusic, Item } from "./types.ts";
+import { isContent, isEpisode, isFilm, isMusic, Item } from "./types.ts";
 
 export const encodeURIAll = <T extends string | undefined>(x: T) =>
   x
@@ -32,7 +32,15 @@ export const isIOS =
 export const isMobile = isIOS || isAndroid;
 
 export const getCoverArt = (library: Item[], item: Pick<Item, "meta">) => {
-  if (isEpisode(item)) {
+  if (isContent(item)) {
+    return library.find(
+      (x) =>
+        x.mime.startsWith("image") &&
+        isContent(x) &&
+        x.meta.creator === item.meta.creator &&
+        x.meta.title === item.meta.title,
+    );
+  } else if (isEpisode(item)) {
     return library.find(
       (x) =>
         x.mime.startsWith("image") &&
