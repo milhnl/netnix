@@ -36,6 +36,27 @@ const rfc9557string = (date = new Date()) => {
   return `${ts}${offset}[${dateFormatter.resolvedOptions().timeZone}]`;
 };
 
+export const mergeState = (
+  left: HistoryItem[],
+  right: HistoryItem[],
+): HistoryItem[] =>
+  left
+    .concat(right)
+    .reduce((a, n) => {
+      const other = a.findIndex(
+        (x) => x.date.getTime() === n.date.getTime() && x.path === n.path,
+      );
+      if (other === -1) {
+        a.push(n);
+      } else if (
+        (n.updated?.getTime() ?? 0) > (a[other].updated?.getTime() ?? 0)
+      ) {
+        a[other] = n;
+      }
+      return a;
+    }, [] as HistoryItem[])
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+
 export const serializeState = (state: HistoryItem[]) =>
   JSON.stringify(state, function (k, v) {
     return ["date", "updated"].includes(k) &&

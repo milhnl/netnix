@@ -54,6 +54,27 @@ export type HistoryItem = Pick<Item, "path"> & {
   autoplay?: boolean;
 };
 
+const isDate = (x: unknown): x is Date =>
+  !!x &&
+  Object.prototype.toString.call(x) === "[object Date]" &&
+  !isNaN(x as number);
+
+export const isHistoryItem = (x: unknown): x is HistoryItem => {
+  if (typeof x !== "object" || Array.isArray(x) || x === null) return false;
+  const obj = x as Partial<HistoryItem>;
+  return (
+    isDate(obj.date) &&
+    (obj.updated === undefined || isDate(obj.updated)) &&
+    ["play", "pause", "end", "skip"].includes(obj.action as string) &&
+    (typeof obj.progress === "number" ||
+      (typeof obj.progress === "object" &&
+        obj.progress !== null &&
+        typeof obj.progress.override == "number")) &&
+    (obj.rate === undefined || typeof obj.rate === "number") &&
+    (obj.autoplay === undefined || typeof obj.autoplay === "boolean")
+  );
+};
+
 export interface State {
   history: HistoryItem[];
 }

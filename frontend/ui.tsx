@@ -1,4 +1,5 @@
 import { TargetedEvent, FunctionComponent as FC, RefObject } from "preact";
+import { State, StateUpdate } from "./types.ts";
 import {
   useContext,
   useState,
@@ -7,6 +8,7 @@ import {
   useMemo,
   useRef,
   Dispatch,
+  StateUpdater,
 } from "preact/hooks";
 import { forwardRef, useSyncExternalStore } from "preact/compat";
 import { css, styled } from "goober";
@@ -18,13 +20,18 @@ import {
   isMusic,
   isEpisode,
   isFilm,
+  isHistoryItem,
   Item,
   HistoryItem,
-  StateUpdate,
 } from "./types.ts";
 import { PlayerElement } from "./player.tsx";
 import { useActionHandlers } from "./mediasessionHook.ts";
 import { playState, playProgress, playContinue } from "./playState.ts";
+import {
+  mergeState,
+  serializeState,
+  deserializeState,
+} from "./playStateSync.ts";
 import { LibraryContext, StateContext } from "./context.ts";
 import { AuthContext } from "./auth.tsx";
 import { asURL, getCoverArt } from "./utility.ts";
@@ -532,9 +539,87 @@ const Controls: FC = () => {
   );
 };
 
+const syncState = (
+  [{ history: state }, setState]: [State, Dispatch<StateUpdate>],
+  setSerializedState: Dispatch<StateUpdater<string | undefined>>,
+) => {
+  if (globalThis.isSecureContext) {
+    navigator.clipboard
+      .read()
+      .then(async (items) => {
+        for (const item of items) {
+          const mime =
+            item.types.find((mime) => mime == "text/json") ||
+            item.types.find((mime) => mime == "text/plain");
+          if (mime) {
+            const text = await item.getType(mime).then((blob) => blob.text());
+
+            try {
+              const newState = deserializeState(text);
+              if (newState.every(isHistoryItem)) return newState;
+              else console.log("Parsed state as JSON, but type is invalid");
+            } catch {
+              console.log("Clipboard did not contain JSON");
+            }
+          }
+        }
+        console.log("No state found in clipboard");
+      })
+      .then((newState) => {
+        if (newState) {
+          const mergedState = mergeState(
+            newState.map((x) =>
+              ["play", "pause"].includes(x.action)
+                ? { ...x, action: "skip" }
+                : x,
+            ),
+            state,
+          );
+          setState(mergedState);
+          return mergedState;
+        } else {
+          return state;
+        }
+      })
+      .then((state) => setSerializedState(serializeState(state)));
+  }
+};
+
+const Dialog = styled("dialog", forwardRef)`
+  & {
+    border: none;
+    border-radius: var(--border-radius);
+    padding: 1.5rem;
+    max-width: 400px;
+    flex-direction: column;
+    gap: var(--gap);
+    & > * {
+      width: auto;
+    }
+  }
+  &[open] {
+    display: flex;
+  }
+  &::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+  }
+  & > button {
+    font-size: 2.4rem;
+  }
+`;
+
 export const Chrome: FC<{
   name: string;
 }> = ({ name, children }) => {
+  const [state, setState] = useContext(StateContext);
+  const stateDialogRef = useRef<HTMLDialogElement | null>(null);
+  const [serializedState, setSerializedState] = useState<string | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    serializedState && stateDialogRef.current?.showModal();
+    return () => stateDialogRef.current && stateDialogRef.current?.close();
+  }, [serializedState, stateDialogRef]);
   return (
     <>
       <Header>
@@ -551,8 +636,35 @@ export const Chrome: FC<{
           </HeaderLink>
         )}
         <span>{name}</span>
+        <HeaderLink
+          position="right"
+          onClick={() => syncState([state, setState], setSerializedState)}
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
+            <circle r="3.5" cx="5" cy="5" fill="none" stroke="blue" />
+          </svg>
+        </HeaderLink>
       </Header>
       <div style={{ height: "var(--header-height)" }} />
+
+      <Dialog ref={stateDialogRef}>
+        <button
+          type="button"
+          onClick={() => {
+            navigator.clipboard
+              .write([
+                //new ClipboardItem({ "text/plain": json }),
+                new ClipboardItem({ "text/plain": serializedState! }),
+              ])
+              .then(() => setSerializedState(undefined));
+          }}
+        >
+          Write updated state to clipboard
+        </button>
+        <button type="button" onClick={() => setSerializedState(undefined)}>
+          Cancel
+        </button>
+      </Dialog>
       {children}
       <div style={{ height: "var(--footer-height)" }} />
       <Footer>
