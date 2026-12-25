@@ -35,7 +35,8 @@ export const isMusic = (
 ): x is Omit<Item, "meta"> & { meta: MusicMeta } => "artist" in x.meta;
 
 export interface Item<
-  Meta = Record<never, never> | FilmMeta | EpisodeMeta | MusicMeta,
+  Meta extends Record<never, never> | FilmMeta | EpisodeMeta | MusicMeta =
+    Record<never, never> | FilmMeta | EpisodeMeta | MusicMeta,
 > {
   meta: Meta;
   path: string;
